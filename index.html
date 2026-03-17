@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>岗位隐患随身查</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box; font-family: "微软雅黑", sans-serif;}
+        body {background: #f5f5f5; padding: 15px;}
+        .search-box {position: sticky; top: 0; z-index: 99; background: #fff; padding: 10px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 15px;}
+        #search-input {width: 100%; height: 45px; padding: 0 15px; border: 1px solid #e5e5e5; border-radius: 6px; font-size: 16px; outline: none;}
+        #search-btn {width: 100%; height: 45px; background: #1677ff; color: #fff; border: none; border-radius: 6px; font-size: 16px; margin-top: 10px; cursor: pointer;}
+        .result-item {background: #fff; border-radius: 8px; padding: 15px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);}
+        .item-title {font-size: 17px; font-weight: bold; color: #333; margin-bottom: 8px; display: flex; align-items: center;}
+        .item-title span {color: #1677ff; margin-right: 8px;}
+        .item-content {font-size: 15px; color: #666; line-height: 1.6; margin: 6px 0;}
+        .item-tag {display: inline-block; padding: 3px 8px; background: #e6f4ff; color: #1677ff; font-size: 12px; border-radius: 4px; margin-right: 5px; margin-top: 5px;}
+        .copy-btn {width: 100%; height: 38px; background: #f0f7ff; color: #1677ff; border: 1px solid #e5e5e5; border-radius: 6px; font-size: 14px; margin-top: 10px; cursor: pointer;}
+        .highlight {color: #f53f3f; font-weight: bold;}
+        .empty {text-align: center; color: #999; font-size: 16px; margin-top: 50px;}
+    </style>
+</head>
+<body>
+    <div class="search-box">
+        <input type="text" id="search-input" placeholder="请输入关键词搜索（如钢轨、道岔、巡检）">
+        <button id="search-btn">立即查询</button>
+    </div>
+    <div id="result-list"></div>
+
+    <script>
+        // 隐患排查数据（完整提取自表格）
+        const data = [
+            {id:1, content:"做好钢轨养护维修工作，预防和整治钢轨病害，延长钢轨使用寿命。", method:"随岗排查", cycle:"随岗"},
+            {id:2, content:"钢轨病害整治限度：a)钢轨硬弯用1m直尺测量，矢度大于0.5mm；b)钢轨接头轨面或内侧错牙大于2mm；c)轨面擦伤和剥落掉块接近或达到轻伤标准；d)轨端飞边大于2mm；e)波浪型磨耗谷深大于0.5mm时；f)钢轨母材轨顶面凹陷或接头马鞍型磨耗，用1m直尺测量大于0.5mm时；g)焊缝凹陷大于5mm。", method:"随岗排查", cycle:"随岗"},
+            {id:3, content:"钢轨重伤和折断，应在24小时内及时处置；无缝线路钢轨重伤和折断，应在1个月内切除重伤部分，进行更换；焊缝重伤，应立即进行处置，无法立即处置时，可采用钻孔上臌包夹板进行紧急加固，并在1个月内切除重伤焊缝，进行更换；换下的重伤和折断钢轨应有明显的标记，防止再用。", method:"随岗排查", cycle:"随岗"},
+            {id:4, content:"线路检修工按每半年检查正线半径≤500m曲线钢轨的磨耗并做好记录。", method:"随岗排查", cycle:"随岗"},
+            {id:5, content:"根据设备损耗情况确定，对钢轨病害进行打磨", method:"", cycle:""},
+            {id:6, content:"线路检修工巡检时应严格按照巡回图巡检，以2.5-3km/h的速度全面查看线路、道岔、结构，包含对钢轨、道岔、防脱护轨、钢轨伸缩调节器及主要联结零件有无缺损，尖轨和基本轨是否密贴，已有标志的伤损有无发展；是否有胀轨跑道迹象及其它线路故障。当班巡检结束后，巡检人员应认真填写巡检记录。", method:"随岗排查", cycle:"随岗"},
+            {id:7, content:"线路检修工按每巡检查并处理侵入限界的物体；每季度开展清理疏通道床排水沟（含清理集水坑、横通管）；每半年开展人工冲洗道床和水沟。", method:"随岗排查", cycle:"随岗"},
+            {id:8, content:"线路检修工巡检时应严格按照巡回图巡检，以2.5-3km/h的速度全面查看线路、道岔、结构。当班巡检结束后，巡检人员应认真填写巡检记录。高盐高湿环境下设备检查是根据线路设备维护的特点，在高盐高湿环境发生影响线路设备时应对线路设备重点部位进行加强检查。", method:"随岗排查", cycle:"随岗"},
+            {id:9, content:"每年9～10月由上级组织安排进行一次秋季设备检查，汇总和分析秋季设备检查结果，并结合设备检查进行线路设备状态评定。", method:"随岗排查", cycle:"随岗"},
+            {id:10, content:"冬季防“三折”检查：重点检查无缝线路端部接头、绝缘接头、低接头和大于构造轨缝的夹板、接头螺栓。", method:"随岗排查", cycle:"随岗"},
+            {id:11, content:"线路检修工每年9～10月由上级组织安排进行一次秋季设备检查，汇总和分析秋季设备检查结果，并结合设备检查进行线路设备状态评定。冬季防“三折”检查：重点检查无缝线路端部接头、绝缘接头、低接头和大于构造轨缝的夹板、接头螺栓。", method:"随岗排查", cycle:"随岗"},
+            {id:12, content:"线路检修工对钢轨折断按规定采取安装急救器、夹板或插入短轨等方式进行处理。", method:"随岗排查", cycle:"随岗"},
+            {id:13, content:"高温天气下班组值守人员按照要求开展巡检、登乘；对接头螺栓及夹板、露天段及高架段钢轨、轨缝等设备状态进行检查、巡视；对发现异常情况立即报告。", method:"随岗排查", cycle:"随岗"},
+            {id:14, content:"线路检修工作业前掌握实际锁定轨温，遵守作业轨温条件，严禁超温作业；作业时拧紧接头两侧50m范围扣件螺栓，打紧防爬器，防止钢轨窜动；对连续瞎缝进行调整，防止轨缝顶死，整修不良绝缘接头；对接头螺栓及扣件进行除垢涂油，及时补充缺失的扣件，并复紧达到规定标准；更换失效轨枕，碎石道床地段补充道砟，整治轨向不良、道床翻浆冒泥、轨枕空吊等病害。", method:"随岗排查", cycle:"随岗"},
+            {id:15, content:"线路检修工每日检测钢轨温度不少于2次，结合高温预警等级开展线路添乘，根据现场情况采取降低轨温、释放钢轨应力，调整恢复轨道几何尺寸等处理。地面和高架线路位于地质活动断裂带、不均匀沉降过大地段，地下线与高架线或地面线的过渡段等特殊地段开展轨温监测。", method:"随岗排查", cycle:"随岗"},
+            {id:16, content:"线路检修工每月对正线、试车线、配线静态检查1次、正线动态检查1次，每季度对车辆段线静态检查1次；对轨道几何尺寸超限情况开展整修；对桥梁伸缩缝等薄弱位置进行重点检查并及时处置。", method:"随岗排查", cycle:"每月"},
+            {id:17, content:"线路检修工对出现的动态轨检车检测Ⅱ级及以上超限点位复核处理。", method:"随岗排查", cycle:"随岗"},
+            {id:18, content:"线路检修工按每周2次开展巡检；对钢轨伸缩调节器尖轨和基本轨掉块、变形等进行记录并报告。", method:"随岗排查", cycle:"每巡"},
+            {id:19, content:"线路检修工按月检间隔不超过1月（规程中每季度)、年检间隔不超过1年开展检修；对钢轨伸缩调节器存在的联结零件、几何尺寸超限等开展整治；对发现的尖轨及基本轨出现的硬弯进行整治。", method:"随岗排查", cycle:"随岗"},
+            {id:20, content:"线路检修工对轻伤钢轨损点位重点检查并及时整治，按规定对重伤或折断钢轨采取更换处理。", method:"随岗排查", cycle:"随岗"},
+            {id:21, content:"线路检修工对焊缝轻伤点位进行加固；按规定对焊缝开裂或重伤采取更换或安装急救器方式进行处理。", method:"随岗排查", cycle:"随岗"},
+            {id:22, content:"线路检修工按每周2次开展巡检；对发现的接头螺栓、夹板折断等进行记录；按规定报告发现的接头螺栓、夹板折断等。", method:"随岗排查", cycle:"每巡"},
+            {id:23, content:"线路检修工按每两月1次开展检修；对夹板严重锈蚀开展除锈、螺栓损坏进行更换、螺栓扭力不足进行复紧；对接头螺栓、夹板折断进行更换（修规中螺栓复紧为半年）", method:"随岗排查", cycle:"随岗"},
+            {id:24, content:"线路检修工按每周2次开展巡检；对发现的联结零件折断、缺失进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:25, content:"线路检修工按间隔不超过3个月（线路维修规程中为每半年）开展检修；对联结零件折断、缺失、失效进行更换。", method:"随岗排查", cycle:"随岗"},
+            {id:26, content:"线路检修工按每周2次开展巡检；对发现的轨下垫层窜出、空吊进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:27, content:"线路检修工按间隔不超过3个月开展检修；对发现的轨下垫层窜出、失效等进行更换。", method:"随岗排查", cycle:"随岗"},
+            {id:28, content:"线路检修工按每周2次开展巡检；对基本轨及尖轨掉块、裂纹等伤损开展检查并报告。", method:"随岗排查", cycle:"每巡"},
+            {id:29, content:"根据线路维修规程正线、场段A级道岔检修周期为双周检、B、C级道岔检修周期为月检；同步对基本轨及尖轨掉块、裂纹、磨耗等伤损进行检查；对已发现问题及时开展修理或更换处置。", method:"随岗排查", cycle:"随岗"},
+            {id:30, content:"线路检修工对轻伤基本轨及尖轨伤损点位重点检查并及时整治；按规定对重伤或折断的基本轨及尖轨采取更换处理。", method:"随岗排查", cycle:"随岗"},
+            {id:31, content:"线路检修工按巡检间隔每周2次开展巡检；按规定对发现的尖轨与基本轨不密贴问题进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:32, content:"线路检修工按间隔不超过1个月对尖轨与基本轨密贴情况进行检查；对已发现的不密贴情况进行整治。", method:"随岗排查", cycle:"随岗"},
+            {id:33, content:"线路检修工按间隔不超过3个月组织与信号专业开展折返等关键道岔联合检查；对发现的尖轨与基本轨不密贴的机械故障和电气故障等问题进行处理；按规定报告发现的不密贴情况等。", method:"随岗排查", cycle:"随岗"},
+            {id:34, content:"线路检修工按巡检间隔每周2次开展巡检；对发现的辙叉心掉块等伤损问题进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:35, content:"线路检修工按间隔不超过1个月对辙叉心伤损情况进行检修；对已发现的辙叉心伤损问题进行处理。", method:"随岗排查", cycle:"随岗"},
+            {id:36, content:"线路检修工对有轻伤的辙叉心加强检查观测，对检测发现有重伤的辙叉心按规定采取更换处理措施。", method:"随岗排查", cycle:"随岗"},
+            {id:37, content:"线路检修工按照间隔不超过7天开展巡检；记录并及时报告辙叉心磨耗问题。", method:"随岗排查", cycle:"随岗"},
+            {id:38, content:"线路检修工按间隔不超过3个月对辙叉心磨耗情况进行检测；对已发现的辙叉心磨耗异常问题进行处理。", method:"随岗排查", cycle:"随岗"},
+            {id:39, content:"线路检修工对轻伤辙叉心伤损点位重点检查，按规定对重伤辙叉心采取更换处理。", method:"随岗排查", cycle:"随岗"},
+            {id:40, content:"线路检修工按照间隔不超过7天开展巡检；记录并及时报告道岔护轨变形问题。", method:"随岗排查", cycle:"随岗"},
+            {id:41, content:"线路检修工按间隔不超过3个月对道岔护轨磨耗、变形及辙叉部几何尺寸等进行检修；对已发现的护轨等磨耗、变形、几何尺寸超限问题及时处理。", method:"随岗排查", cycle:"随岗"},
+            {id:42, content:"线路检修工按照一周两次开展巡检；对发现的道岔螺栓、连杆、顶铁、滑床板、垫片等零部件损坏、变形情况进行记录并及时报告。", method:"随岗排查", cycle:"随岗"},
+            {id:43, content:"线路检修工按间隔不超过3个月对道岔螺栓、连杆、顶铁、滑床板、垫片等零部件损坏、变形情况进行检查；对发现的损坏、变形问题进行及时处理。", method:"随岗排查", cycle:"随岗"},
+            {id:44, content:"线路检修工按照一周两次频率开展巡检；重点检查转辙部位有无石渣等异物，尖轨与基本轨是否密贴等，有问题立即进行处理处理、记录并及时报告。", method:"随岗排查", cycle:"随岗"},
+            {id:45, content:"线路检修工按间隔不超过1个月对道岔几何尺寸进行检查；对侵入道岔的石砟等异物进行及时处理。", method:"随岗排查", cycle:"随岗"},
+            {id:46, content:"线路检修工按一周两次开展巡检；对发现的碎石道床道砟密实性不足、翻浆冒泥等情况进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:47, content:"线路检修工按间隔不超过3个月开展检修；对碎石道床道砟密实性不足、翻浆冒泥及几何尺寸超标问题进行捣固、补砟及几何尺寸调整。", method:"随岗排查", cycle:"随岗"},
+            {id:48, content:"线路检修工按一周两次开展巡检；对发现的道床破损、下沉、隆起或翻浆冒泥等情况进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:49, content:"线路检修工按间隔不超过3个月开展检修；对整体道床破损、下沉、隆起或翻浆冒泥等开展整修。", method:"随岗排查", cycle:"随岗"},
+            {id:50, content:"线路检修工按规定及现场条件，采取加固破损位置、调整调高垫板、加装轨道加强设备等措施；对整体道床破损、下沉、隆起或翻浆冒泥点位重点检查。加强对道床坍塌地段轨道几何尺寸的检查。", method:"随岗排查", cycle:"随岗"},
+            {id:51, content:"线路检修工按照巡检间隔每周2次开展巡检，及时发现路基塌陷或道床下沉问题并记录；按规定报告发现问题。", method:"随岗排查", cycle:"随岗"},
+            {id:52, content:"线路检修工按照间隔不超过3个月进行路基塌陷及道床下沉检修，发现路基塌陷或道床下沉问题及时整修或通报相关专业。", method:"随岗排查", cycle:"随岗"},
+            {id:53, content:"线路巡检工对排水沟淤积物、地下排水设施的沟口及泄水孔淤塞情况、排水沟损坏情况进行检修；对排水沟、沟口及泄水孔等淤泥进行清理；对排水沟损坏情况进行修补。", method:"随岗排查", cycle:"随岗"},
+            {id:54, content:"线路检修工按巡检不少于每周2次开展巡检；对发现的混凝土枕松动、破损等情况进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:55, content:"线路检修工按间隔不超过3个月开展检修；对混凝土枕松动、破损等开展整修；按规定报告发现的混凝土枕松动、破损。视情开展轨道几何尺寸检查。", method:"随岗排查", cycle:"随岗"},
+            {id:56, content:"线路检修工按规定及现场条件，对伤损严重的采取灌浆加固（混凝土枕）、更换混凝土枕等措施，并调整恢复线路几何尺寸。", method:"随岗排查", cycle:"随岗"},
+            {id:57, content:"线路检修工按间隔不超过7天对轨距拉杆进行巡检；轨距拉杆螺栓断裂、松脱等问题按规定记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:58, content:"线路检修工按间隔不超过3个月对维修地段轨距拉杆进行检修；轨距拉杆螺栓断裂、松脱、绝缘件老化以及与其他金属物搭接等问题进行整修或更换。", method:"随岗排查", cycle:"随岗"},
+            {id:59, content:"线路检修工按间隔不超过7天对防脱护轨进行巡检；对检查发现的护轨螺栓断裂、松脱、夹板折断等问题按规定记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:60, content:"线路检修工按间隔不超过3个月对维修地段防脱护轨进行检修；对防脱护轨螺栓断裂、松脱、夹板折断等问题进行整修。", method:"随岗排查", cycle:"随岗"},
+            {id:61, content:"线路检修工按间隔不超过7天对车挡进行巡检；对检查发现的螺栓缺失、缸体漏油等问题进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:62, content:"线路检修工每年对车挡的锈蚀部位进行除锈补漆、对松脱螺栓进行补充、对液压系统泄漏进行维修或更换。", method:"随岗排查", cycle:"随岗"},
+            {id:63, content:"线路检修工按间隔不超过7天开展立柱立杆、标志标牌的巡检；对检查发现的标志标牌破损、锈蚀、固定螺栓缺失等情况进行记录并报告。", method:"随岗排查", cycle:"随岗"},
+            {id:64, content:"线路检修工按间隔不超过3个月对立柱立杆、标志标牌进行检修；对发现腐蚀、倾倒情况的立柱立杆、标志标牌进行更换或加固处理。", method:"随岗排查", cycle:"随岗"},
+            {id:65, content:"线路检修工每月开展不少于1次日常巡查，检查基床渗水、渗流、下沉外挤及翻浆冒泥现象，冬季还应检查基床冻害、雪害等情况；每年开展不少于1次定期检查，检查边坡坍塌、风化剥落、溜坍、滑坡、陷穴、裂缝等情况；对发现的基床下沉外挤、翻浆冒泥、路肩外挤隆起、侧沟淤塞病害进行现场标记并留存记录。", method:"随岗排查", cycle:"随岗"},
+            {id:66, content:"汛期或其他特殊气象条件、路基防护加固措施欠佳地段、沿线存在地质灾害隐患地段等，开展专项检查。", method:"随岗排查", cycle:"随岗"},
+            {id:67, content:"线路检修工对发现的轻微及以下基床下沉外挤、翻浆冒泥、路肩外挤隆起、侧沟淤塞病害，按维修规程进行现场维修。", method:"随岗排查", cycle:"随岗"},
+            {id:68, content:"线路检修工每月开展不少于1次日常巡查，检查排水沟淤积物和排水不良现象，两侧整洁情况，沟帮杂物堆积情况，周边杂草植物侵限情况；每年开展不少于1次定期检查，检查排水沟损坏情况，排水泵等设备功能异常情况；对发现的地面排水设施出现损坏、淤积、堵塞、冲刷、漏水、溢流等留存记录并及时处置。", method:"随岗排查", cycle:"随岗"},
+            {id:69, content:"线路检修工每月开展不少于1次日常巡查，记录对发现的护栏网损坏、脱落、缺失等病害情况，及时报告补修。", method:"随岗排查", cycle:"随岗"},
+            {id:70, content:"线路检修工每月开展不少于1次日常巡查，检查护坡坍塌情况，挡土墙开裂、蚁穴、坍塌、墙后堵塞积水情况，护坡和挡土墙蚁穴情况，挡墙开裂、倾斜下沉情况。发现损坏、开裂或坍塌及时报告修复。", method:"随岗排查", cycle:"随岗"},
+            {id:71, content:"巡检人员是否开展了每周不少于2次巡检；巡检人员是否按照日常检查标准剪力铰及螺栓外观进行检查；发现问题巡检人员是否按标准化要求进行处置或报告；", method:"随岗开展", cycle:"随岗"}
+        ];
+
+        // 获取元素
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const resultList = document.getElementById('result-list');
+
+        // 搜索方法
+        function search() {
+            const keyword = searchInput.value.trim();
+            resultList.innerHTML = '';
+            // 无关键词提示
+            if (!keyword) {
+                resultList.innerHTML = '<div class="empty">请输入关键词进行搜索</div>';
+                return;
+            }
+            // 筛选匹配结果
+            const matchData = data.filter(item => 
+                item.content.includes(keyword) || item.method.includes(keyword) || item.cycle.includes(keyword)
+            );
+            // 无结果提示
+            if (matchData.length === 0) {
+                resultList.innerHTML = '<div class="empty">未找到相关结果，请更换关键词</div>';
+                return;
+            }
+            // 渲染结果
+            matchData.forEach(item => {
+                // 关键词高亮
+                let content = item.content.replace(new RegExp(keyword, 'g'), `<span class="highlight">${keyword}</span>`);
+                let method = item.method || '无';
+                let cycle = item.cycle || '无';
+                // 拼接节点
+                const itemNode = `
+                    <div class="result-item">
+                        <div class="item-title"><span>序号${item.id}</span>隐患排查内容</div>
+                        <div class="item-content">${content}</div>
+                        <div class="item-title" style="margin-top:10px; font-size:16px;">排查信息</div>
+                        <span class="item-tag">排查方法：${method}</span>
+                        <span class="item-tag">排查周期：${cycle}</span>
+                        <button class="copy-btn" onclick="copyContent(this)">复制本条内容</button>
+                    </div>
+                `;
+                resultList.innerHTML += itemNode;
+            });
+        }
+
+        // 复制内容方法
+        function copyContent(btn) {
+            const parent = btn.parentElement;
+            const text = parent.querySelector('.item-content').innerText + '\n排查方法：' + parent.querySelector('.item-tag:first-child').innerText.replace('排查方法：', '') + '\n排查周期：' + parent.querySelector('.item-tag:last-child').innerText.replace('排查周期：', '');
+            navigator.clipboard.writeText(text).then(() => {
+                btn.innerText = '复制成功';
+                setTimeout(() => {btn.innerText = '复制本条内容'}, 1500);
+            }).catch(() => {
+                btn.innerText = '复制失败';
+                setTimeout(() => {btn.innerText = '复制本条内容'}, 1500);
+            });
+        }
+
+        // 绑定事件
+        searchBtn.addEventListener('click', search);
+        searchInput.addEventListener('keydown', e => {if (e.key === 'Enter') search();});
+        // 初始化
+        window.onload = () => {resultList.innerHTML = '<div class="empty">岗位隐患随身查<br/>输入关键词即可查询</div>'};
+    </script>
+</body>
+</html>
